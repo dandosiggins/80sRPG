@@ -44,6 +44,9 @@ interface CharacterState {
   addItem: (item: string) => void;
   removeItem: (item: string) => void;
   addExperience: (amount: number) => void;
+  levelUp: () => void;
+  getExperienceNeeded: () => number;
+  getStatsForLevel: (level: number, trope: CharacterTrope) => CharacterStats;
   setFromSave: (saveData: any) => void;
   reset: () => void;
 }
@@ -89,6 +92,46 @@ const tropeStats: Record<CharacterTrope, CharacterStats> = {
     intelligence: 8,
     agility: 7,
     sanityResistance: 9
+  }
+};
+
+// Experience required for each level (exponential growth)
+export const getExperienceForLevel = (level: number): number => {
+  return Math.floor(100 * Math.pow(1.5, level - 1));
+};
+
+// Stat bonuses per level by trope
+const levelStatBonuses: Record<CharacterTrope, Partial<CharacterStats>> = {
+  jock: {
+    strength: 2,
+    maxHealth: 15,
+    agility: 1,
+    sanityResistance: 1
+  },
+  virgin: {
+    intelligence: 2,
+    sanityResistance: 2,
+    maxHealth: 8,
+    agility: 1
+  },
+  party_girl: {
+    agility: 2,
+    strength: 1,
+    maxHealth: 10,
+    sanityResistance: 1
+  },
+  nerd: {
+    intelligence: 3,
+    sanityResistance: 2,
+    maxHealth: 5,
+    agility: 1
+  },
+  final_girl: {
+    strength: 1,
+    intelligence: 2,
+    agility: 1,
+    sanityResistance: 2,
+    maxHealth: 12
   }
 };
 
@@ -169,12 +212,85 @@ export const useCharacter = create<CharacterState>()(
     },
     
     addExperience: (amount) => {
-      set((state) => ({
-        character: state.character ? {
+      set((state) => {
+        if (!state.character) return {};
+        
+        const newExperience = state.character.experience + amount;
+        const currentLevelExp = getExperienceForLevel(state.level);
+        const nextLevelExp = getExperienceForLevel(state.level + 1);
+        
+        // Check if we should level up
+        let newLevel = state.level;
+        let shouldLevelUp = false;
+        
+        if (newExperience >= nextLevelExp) {
+          newLevel = state.level + 1;
+          shouldLevelUp = true;
+        }
+        
+        const updatedCharacter = {
           ...state.character,
-          experience: state.character.experience + amount
-        } : null
-      }));
+          experience: newExperience
+        };
+        
+        // Trigger level up event if needed
+        if (shouldLevelUp) {
+          // Dispatch level up event for UI notification
+          window.dispatchEvent(new CustomEvent('character-level-up', {
+            detail: { oldLevel: state.level, newLevel, trope: state.character.trope }
+          }));
+          
+          // Update character stats for new level
+          const newStats = get().getStatsForLevel(newLevel, state.character.trope);
+          updatedCharacter.stats = newStats;
+          updatedCharacter.health = newStats.maxHealth; // Restore health on level up
+        }
+        
+        return {
+          character: updatedCharacter,
+          level: newLevel
+        };
+      });
+    },
+
+    levelUp: () => {
+      set((state) => {
+        if (!state.character) return {};
+        
+        const newLevel = state.level + 1;
+        const newStats = get().getStatsForLevel(newLevel, state.character.trope);
+        
+        return {
+          level: newLevel,
+          character: {
+            ...state.character,
+            stats: newStats,
+            health: newStats.maxHealth // Restore health on level up
+          }
+        };
+      });
+    },
+
+    getExperienceNeeded: () => {
+      const state = get();
+      const nextLevelExp = getExperienceForLevel(state.level + 1);
+      const currentExp = state.character?.experience || 0;
+      return Math.max(0, nextLevelExp - currentExp);
+    },
+
+    getStatsForLevel: (level: number, trope: CharacterTrope) => {
+      const baseStats = tropeStats[trope];
+      const bonuses = levelStatBonuses[trope];
+      const levelsGained = level - 1; // Level 1 = base stats
+      
+      return {
+        health: baseStats.health + (bonuses.maxHealth || 0) * levelsGained,
+        maxHealth: baseStats.maxHealth + (bonuses.maxHealth || 0) * levelsGained,
+        strength: baseStats.strength + (bonuses.strength || 0) * levelsGained,
+        intelligence: baseStats.intelligence + (bonuses.intelligence || 0) * levelsGained,
+        agility: baseStats.agility + (bonuses.agility || 0) * levelsGained,
+        sanityResistance: baseStats.sanityResistance + (bonuses.sanityResistance || 0) * levelsGained,
+      };
     },
 
     setFromSave: (saveData) => {

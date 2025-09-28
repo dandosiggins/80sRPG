@@ -25,7 +25,7 @@ interface PlayerProps {
 }
 
 export default function Player({ character }: PlayerProps) {
-  const { takeDamage } = useCharacter();
+  const { takeDamage, addExperience } = useCharacter();
   const { enemies, damageEnemy, removeEnemy } = useCombat();
   const { currentChapter } = useChapter();
   const { playHit } = useAudio();
@@ -36,6 +36,29 @@ export default function Player({ character }: PlayerProps) {
   const attackCooldown = useRef(0);
   const sanityEventCooldown = useRef(0);
   const encounteredEnemies = useRef(new Set<string>());
+
+  // Experience values for different enemy types
+  const experienceValues: Record<string, number> = {
+    // Camp enemies
+    masked_killer: 50,
+    wild_animal: 20,
+    possessed_camper: 30,
+    
+    // House enemies
+    poltergeist: 40,
+    shadow_creature: 25,
+    possessed_doll: 15,
+    
+    // Alien enemies
+    alien_infiltrator: 35,
+    pod_person: 28,
+    ufo_drone: 18,
+    
+    // Zombie enemies
+    zombie_walker: 20,
+    zombie_runner: 25,
+    zombie_hulk: 60
+  };
 
   // Handle combat
   useFrame((state, delta) => {
@@ -65,7 +88,12 @@ export default function Player({ character }: PlayerProps) {
           // Remove enemy if dead and trigger sanity loss for witnessing death
           if (enemy.health <= damage) {
             loseSanity("witness_death", character.trope);
-            console.log(`Witnessed death of ${enemy.type} - sanity decreased!`);
+            
+            // Award experience for killing the enemy
+            const expGained = experienceValues[enemy.type] || 10;
+            addExperience(expGained);
+            
+            console.log(`Witnessed death of ${enemy.type} - sanity decreased! Gained ${expGained} XP!`);
             setTimeout(() => removeEnemy(enemy.id), 100);
           }
         }

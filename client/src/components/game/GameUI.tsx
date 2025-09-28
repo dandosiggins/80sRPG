@@ -3,17 +3,18 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
 import { Badge } from "@/components/ui/badge";
-import { Heart, Brain, Package, Volume2, VolumeX, Pause, RotateCcw, Save, FolderOpen } from "lucide-react";
-import { useCharacter } from "@/lib/stores/useCharacter";
+import { Heart, Brain, Package, Volume2, VolumeX, Pause, RotateCcw, Save, FolderOpen, Star } from "lucide-react";
+import { useCharacter, getExperienceForLevel } from "@/lib/stores/useCharacter";
 import { useSanity } from "@/lib/stores/useSanity";
 import { useChapter } from "@/lib/stores/useChapter";
 import { useGame } from "@/lib/stores/useGame";
 import { useAudio } from "@/lib/stores/useAudio";
 import { useCombat } from "@/lib/stores/useCombat";
 import SaveLoadMenu from "./SaveLoadMenu";
+import LevelUpNotification from "./LevelUpNotification";
 
 export default function GameUI() {
-  const { character } = useCharacter();
+  const { character, level, getExperienceNeeded } = useCharacter();
   const { current: sanity, max: maxSanity } = useSanity();
   const { currentChapter } = useChapter();
   const { restart } = useGame();
@@ -26,6 +27,8 @@ export default function GameUI() {
   const [screenShake, setScreenShake] = useState(0);
   const [showSaveMenu, setShowSaveMenu] = useState(false);
   const [showLoadMenu, setShowLoadMenu] = useState(false);
+  const [showLevelUp, setShowLevelUp] = useState(false);
+  const [levelUpData, setLevelUpData] = useState<any>(null);
   const distortionTimer = useRef(0);
 
   // Listen for character reactions
@@ -37,6 +40,28 @@ export default function GameUI() {
 
     window.addEventListener('character-reaction', handleReaction);
     return () => window.removeEventListener('character-reaction', handleReaction);
+  }, []);
+
+  // Listen for level up events
+  useEffect(() => {
+    const handleLevelUp = (event: any) => {
+      const { oldLevel, newLevel, trope } = event.detail;
+      
+      // Calculate stat bonuses for display
+      const statBonuses = {
+        maxHealth: 20,
+        strength: 3,
+        intelligence: 2,
+        agility: 2,
+        sanityResistance: 5
+      };
+      
+      setLevelUpData({ newLevel, trope, statBonuses });
+      setShowLevelUp(true);
+    };
+
+    window.addEventListener('character-level-up', handleLevelUp);
+    return () => window.removeEventListener('character-level-up', handleLevelUp);
   }, []);
 
   if (!character || !currentChapter) return null;
@@ -121,6 +146,23 @@ export default function GameUI() {
                   />
                   <div className="text-xs mt-1 text-center">
                     {Math.round(sanity)}/{maxSanity}
+                  </div>
+                </div>
+              </div>
+
+              {/* Experience */}
+              <div className="flex items-center gap-2 min-w-[120px]">
+                <Star className="w-5 h-5 text-yellow-500" />
+                <div className="flex-1">
+                  <Progress 
+                    value={(character.experience / getExperienceForLevel(level + 1)) * 100} 
+                    className="h-3"
+                    style={{
+                      background: '#1a1a1a'
+                    }}
+                  />
+                  <div className="text-xs mt-1 text-center">
+                    Lvl {level} • {getExperienceNeeded()} XP
                   </div>
                 </div>
               </div>
@@ -370,6 +412,20 @@ export default function GameUI() {
         onClose={() => setShowLoadMenu(false)}
         mode="load"
       />
+
+      {/* Level Up Notification */}
+      {levelUpData && (
+        <LevelUpNotification
+          isOpen={showLevelUp}
+          onClose={() => {
+            setShowLevelUp(false);
+            setLevelUpData(null);
+          }}
+          newLevel={levelUpData.newLevel}
+          trope={levelUpData.trope}
+          statBonuses={levelUpData.statBonuses}
+        />
+      )}
     </div>
   );
 }
