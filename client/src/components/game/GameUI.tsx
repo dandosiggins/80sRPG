@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useRef } from "react";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
@@ -21,6 +21,9 @@ export default function GameUI() {
   const [showInventory, setShowInventory] = useState(false);
   const [characterReaction, setCharacterReaction] = useState("");
   const [isPaused, setIsPaused] = useState(false);
+  const [hallucinationText, setHallucinationText] = useState("");
+  const [screenShake, setScreenShake] = useState(0);
+  const distortionTimer = useRef(0);
 
   // Listen for character reactions
   useEffect(() => {
@@ -37,10 +40,48 @@ export default function GameUI() {
 
   const healthPercentage = (character.health / character.stats.maxHealth) * 100;
   const sanityPercentage = (sanity / maxSanity) * 100;
+
+  // Sanity effect system
+  useEffect(() => {
+    const interval = setInterval(() => {
+      if (sanityPercentage < 25) {
+        // Screen shake intensity based on sanity level
+        const shakeIntensity = (25 - sanityPercentage) / 25;
+        setScreenShake(Math.random() * 3 * shakeIntensity);
+        
+        // Random hallucination text for very low sanity
+        if (sanityPercentage < 15 && Math.random() < 0.3) {
+          const hallucinations = [
+            "They're watching you...",
+            "You're not alone...",
+            "Did you hear that?",
+            "Something moved in the shadows...",
+            "Turn around...",
+            "It's behind you...",
+            "You can't escape...",
+            "This isn't real... is it?"
+          ];
+          const randomHallucination = hallucinations[Math.floor(Math.random() * hallucinations.length)];
+          setHallucinationText(randomHallucination);
+          setTimeout(() => setHallucinationText(""), 2000);
+        }
+      } else {
+        setScreenShake(0);
+      }
+    }, 200); // Update every 200ms for smooth effects
+
+    return () => clearInterval(interval);
+  }, [sanityPercentage]);
   const aliveEnemies = enemies.filter(e => e.isAlive).length;
 
   return (
-    <div className="fixed inset-0 pointer-events-none">
+    <div 
+      className="fixed inset-0 pointer-events-none" 
+      style={{
+        transform: `translate(${screenShake}px, ${screenShake}px)`,
+        filter: sanityPercentage < 15 ? `hue-rotate(${Math.sin(Date.now() * 0.01) * 30}deg) saturate(${0.5 + Math.sin(Date.now() * 0.008) * 0.3})` : 'none'
+      }}
+    >
       {/* Top HUD */}
       <div className="absolute top-4 left-4 right-4 flex justify-between pointer-events-auto">
         {/* Character Stats */}
@@ -245,10 +286,54 @@ export default function GameUI() {
         </div>
       )}
 
-      {/* Low Sanity Warning */}
+      {/* Enhanced Sanity Effects */}
       {sanityPercentage < 25 && (
         <div className="absolute inset-0 pointer-events-none">
-          <div className="w-full h-full bg-purple-900/20 animate-pulse"></div>
+          {/* Progressive visual distortion based on sanity level */}
+          <div 
+            className="w-full h-full bg-purple-900/30 animate-pulse"
+            style={{
+              background: `radial-gradient(circle at 50% 50%, 
+                rgba(138, 43, 226, ${0.2 + (25 - sanityPercentage) / 50}) 0%, 
+                rgba(75, 0, 130, ${0.1 + (25 - sanityPercentage) / 100}) 50%, 
+                transparent 100%)`
+            }}
+          />
+          
+          {/* Static noise effect for very low sanity */}
+          {sanityPercentage < 15 && (
+            <div 
+              className="w-full h-full opacity-20"
+              style={{
+                background: `url("data:image/svg+xml,%3Csvg viewBox='0 0 100 100' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noiseFilter'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='1' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noiseFilter)' opacity='0.4'/%3E%3C/svg%3E")`,
+                animation: `flicker 0.1s infinite`
+              }}
+            />
+          )}
+          
+          {/* Vignette effect intensifying with low sanity */}
+          <div 
+            className="w-full h-full"
+            style={{
+              background: `radial-gradient(circle at center, transparent 40%, 
+                rgba(0, 0, 0, ${0.3 + (25 - sanityPercentage) / 40}) 100%)`
+            }}
+          />
+        </div>
+      )}
+
+      {/* Hallucination Text */}
+      {hallucinationText && (
+        <div className="absolute top-1/2 left-1/2 transform -translate-x-1/2 -translate-y-1/2 pointer-events-none">
+          <div 
+            className="text-red-400 text-2xl font-mono text-center animate-pulse"
+            style={{
+              textShadow: '0 0 10px rgba(255, 0, 0, 0.8), 0 0 20px rgba(255, 0, 0, 0.6)',
+              filter: 'blur(0.5px)'
+            }}
+          >
+            {hallucinationText}
+          </div>
         </div>
       )}
     </div>

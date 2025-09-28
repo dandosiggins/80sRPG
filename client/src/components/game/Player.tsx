@@ -6,6 +6,7 @@ import { useCharacter, type Character } from "@/lib/stores/useCharacter";
 import { useCombat } from "@/lib/stores/useCombat";
 import { useChapter } from "@/lib/stores/useChapter";
 import { useAudio } from "@/lib/stores/useAudio";
+import { useSanity } from "@/lib/stores/useSanity";
 import { appearanceOptions } from "@/lib/gameData";
 
 enum Controls {
@@ -28,16 +29,20 @@ export default function Player({ character }: PlayerProps) {
   const { enemies, damageEnemy, removeEnemy } = useCombat();
   const { currentChapter } = useChapter();
   const { playHit } = useAudio();
+  const { loseSanity } = useSanity();
   
   const [subscribe, getKeys] = useKeyboardControls<Controls>();
   const playerRef = useRef<THREE.Group>(null);
   const attackCooldown = useRef(0);
+  const sanityEventCooldown = useRef(0);
+  const encounteredEnemies = useRef(new Set<string>());
 
   // Handle combat
   useFrame((state, delta) => {
     if (!playerRef.current || !currentChapter) return;
 
     attackCooldown.current = Math.max(0, attackCooldown.current - delta);
+    sanityEventCooldown.current = Math.max(0, sanityEventCooldown.current - delta);
     
     const keys = getKeys();
     const playerPos = playerRef.current.position;
@@ -57,19 +62,38 @@ export default function Player({ character }: PlayerProps) {
           
           console.log(`Player attacked ${enemy.type} for ${damage} damage at distance ${distance.toFixed(1)}`);
           
-          // Remove enemy if dead
+          // Remove enemy if dead and trigger sanity loss for witnessing death
           if (enemy.health <= damage) {
+            loseSanity("witness_death", character.trope);
+            console.log(`Witnessed death of ${enemy.type} - sanity decreased!`);
             setTimeout(() => removeEnemy(enemy.id), 100);
           }
         }
       });
     }
     
-    // Take damage from nearby enemies
+    // Handle enemy encounters and sanity loss
     enemies.forEach((enemy) => {
       if (!enemy.isAlive) return;
       
       const distance = playerPos.distanceTo(new THREE.Vector3(...enemy.position));
+      
+      // First encounter with this enemy type triggers sanity loss
+      if (distance < 8 && !encounteredEnemies.current.has(enemy.type) && sanityEventCooldown.current === 0) {
+        encounteredEnemies.current.add(enemy.type);
+        loseSanity("monster_encounter", character.trope);
+        sanityEventCooldown.current = 2; // Prevent rapid sanity loss
+        console.log(`First encounter with ${enemy.type} - sanity decreased!`);
+      }
+      
+      // Jump scares for close encounters
+      if (distance < 4 && distance > 3.5 && sanityEventCooldown.current === 0) {
+        loseSanity("jump_scare", character.trope);
+        sanityEventCooldown.current = 5; // Longer cooldown for jump scares
+        console.log(`Jump scare from ${enemy.type}!`);
+      }
+      
+      // Take damage from nearby enemies
       if (distance < 2) { // Enemy attack range
         // Damage player occasionally
         if (Math.random() < 0.01) { // 1% chance per frame when in range

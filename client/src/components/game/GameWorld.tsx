@@ -4,6 +4,7 @@ import { useTexture, useKeyboardControls } from "@react-three/drei";
 import * as THREE from "three";
 import Player from "./Player";
 import ShadowSystem from "./ShadowSystem";
+import SanityPhantoms from "./SanityPhantoms";
 import Enemy from "./enemies/Enemy";
 import { useCharacter } from "@/lib/stores/useCharacter";
 import { useChapter } from "@/lib/stores/useChapter";
@@ -25,13 +26,15 @@ export default function GameWorld() {
   const { character, updatePosition } = useCharacter();
   const { currentChapter } = useChapter();
   const { enemies, spawnEnemy } = useCombat();
-  const { initialize } = useSanity();
+  const { initialize, loseSanity } = useSanity();
   const grassTexture = useTexture("/textures/grass.png");
   const woodTexture = useTexture("/textures/wood.jpg");
   
   const [subscribe, getKeys] = useKeyboardControls<Controls>();
   const playerRef = useRef<THREE.Group>(null);
   const enemySpawnTimer = useRef(0);
+  const environmentalSanityTimer = useRef(0);
+  const isolationTimer = useRef(0);
 
   // Initialize sanity system when chapter starts
   useEffect(() => {
@@ -62,6 +65,42 @@ export default function GameWorld() {
       
       spawnEnemy(randomType, [spawnX, 0, spawnZ]);
       console.log(`Spawned ${randomType} at [${spawnX.toFixed(1)}, 0, ${spawnZ.toFixed(1)}]`);
+    }
+  });
+
+  // Handle environmental sanity effects
+  useFrame((state, delta) => {
+    if (!character || !currentChapter) return;
+
+    environmentalSanityTimer.current += delta;
+    isolationTimer.current += delta;
+
+    // Darkness effect - triggers every 30 seconds in darker chapters
+    if (environmentalSanityTimer.current > 30) {
+      environmentalSanityTimer.current = 0;
+      
+      if (currentChapter.id === "haunted_house" || currentChapter.id === "slasher_camp") {
+        loseSanity("darkness", character.trope);
+        console.log("Darkness overwhelms the character...");
+      }
+    }
+
+    // Isolation effect - triggers if no enemies are nearby for 45 seconds
+    const nearbyEnemies = enemies.filter(enemy => {
+      if (!enemy.isAlive) return false;
+      const playerPos = new THREE.Vector3(...character.position);
+      const enemyPos = new THREE.Vector3(...enemy.position);
+      return playerPos.distanceTo(enemyPos) < 15;
+    });
+
+    if (nearbyEnemies.length === 0) {
+      if (isolationTimer.current > 45) {
+        isolationTimer.current = 0;
+        loseSanity("isolation", character.trope);
+        console.log("The silence is deafening...");
+      }
+    } else {
+      isolationTimer.current = 0; // Reset isolation timer when enemies are nearby
     }
   });
 
@@ -230,6 +269,9 @@ export default function GameWorld() {
       {enemies.map((enemy) => (
         <Enemy key={enemy.id} enemy={enemy} />
       ))}
+      
+      {/* Sanity Phantoms */}
+      <SanityPhantoms />
     </>
   );
 }
