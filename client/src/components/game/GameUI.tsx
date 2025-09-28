@@ -3,13 +3,14 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
 import { Badge } from "@/components/ui/badge";
-import { Heart, Brain, Package, Volume2, VolumeX, Pause, RotateCcw } from "lucide-react";
+import { Heart, Brain, Package, Volume2, VolumeX, Pause, RotateCcw, Save, FolderOpen } from "lucide-react";
 import { useCharacter } from "@/lib/stores/useCharacter";
 import { useSanity } from "@/lib/stores/useSanity";
 import { useChapter } from "@/lib/stores/useChapter";
 import { useGame } from "@/lib/stores/useGame";
 import { useAudio } from "@/lib/stores/useAudio";
 import { useCombat } from "@/lib/stores/useCombat";
+import SaveLoadMenu from "./SaveLoadMenu";
 
 export default function GameUI() {
   const { character } = useCharacter();
@@ -23,6 +24,8 @@ export default function GameUI() {
   const [isPaused, setIsPaused] = useState(false);
   const [hallucinationText, setHallucinationText] = useState("");
   const [screenShake, setScreenShake] = useState(0);
+  const [showSaveMenu, setShowSaveMenu] = useState(false);
+  const [showLoadMenu, setShowLoadMenu] = useState(false);
   const distortionTimer = useRef(0);
 
   // Listen for character reactions
@@ -187,6 +190,24 @@ export default function GameUI() {
         {/* Game Controls */}
         <div className="flex gap-2">
           <Button
+            onClick={() => setShowSaveMenu(true)}
+            variant="outline"
+            size="sm"
+            className="border-green-400 text-green-400 hover:bg-green-900/50"
+          >
+            <Save className="w-4 h-4" />
+          </Button>
+
+          <Button
+            onClick={() => setShowLoadMenu(true)}
+            variant="outline"
+            size="sm"
+            className="border-orange-400 text-orange-400 hover:bg-orange-900/50"
+          >
+            <FolderOpen className="w-4 h-4" />
+          </Button>
+
+          <Button
             onClick={() => setShowInventory(!showInventory)}
             variant="outline"
             size="sm"
@@ -336,6 +357,19 @@ export default function GameUI() {
           </div>
         </div>
       )}
+
+      {/* Save/Load Menus */}
+      <SaveLoadMenu 
+        isOpen={showSaveMenu}
+        onClose={() => setShowSaveMenu(false)}
+        mode="save"
+      />
+      
+      <SaveLoadMenu 
+        isOpen={showLoadMenu}
+        onClose={() => setShowLoadMenu(false)}
+        mode="load"
+      />
     </div>
   );
 }

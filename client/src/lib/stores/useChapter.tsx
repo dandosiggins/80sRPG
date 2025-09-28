@@ -23,10 +23,13 @@ interface ChapterState {
   chapters: Chapter[];
   currentChapter: Chapter | null;
   completedChapters: ChapterTheme[];
+  chapterProgress: Record<string, any>;
   
   // Actions
   selectChapter: (chapterId: ChapterTheme) => void;
   completeChapter: (chapterId: ChapterTheme) => void;
+  setCompletedChapters: (completed: ChapterTheme[]) => void;
+  setFromSave: (saveData: any) => void;
   reset: () => void;
 }
 
@@ -114,6 +117,7 @@ export const useChapter = create<ChapterState>()(
     chapters: chapterData,
     currentChapter: null,
     completedChapters: [],
+    chapterProgress: {},
     
     selectChapter: (chapterId) => {
       const chapter = chapterData.find(c => c.id === chapterId);
@@ -142,6 +146,19 @@ export const useChapter = create<ChapterState>()(
         };
       });
     },
+
+    setCompletedChapters: (completed) => {
+      set({ completedChapters: completed });
+    },
+
+    setFromSave: (saveData) => {
+      const currentChapter = chapterData.find(c => c.id === saveData.currentChapter);
+      set({
+        currentChapter,
+        chapterProgress: saveData.chapterProgress || {},
+        completedChapters: saveData.completedChapters || []
+      });
+    },
     
     reset: () => {
       set({
@@ -150,7 +167,8 @@ export const useChapter = create<ChapterState>()(
           unlocked: index === 0 // Only first chapter unlocked
         })),
         currentChapter: null,
-        completedChapters: []
+        completedChapters: [],
+        chapterProgress: {}
       });
     }
   }))

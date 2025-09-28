@@ -19,6 +19,7 @@ interface SanityState {
   initialize: (trope: CharacterTrope) => void;
   loseSanity: (event: SanityEvent, trope: CharacterTrope) => void;
   restoreSanity: (amount: number) => void;
+  setSanity: (amount: number) => void;
   reset: () => void;
 }
 
@@ -153,6 +154,10 @@ export const useSanity = create<SanityState>()(
       set((state) => ({
         current: Math.min(state.max, state.current + amount)
       }));
+    },
+
+    setSanity: (amount) => {
+      set({ current: Math.max(0, Math.min(100, amount)) });
     },
     
     reset: () => {

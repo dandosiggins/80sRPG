@@ -33,6 +33,8 @@ export interface Character {
 
 interface CharacterState {
   character: Character | null;
+  level: number;
+  sessionStartTime: number;
   
   // Actions
   createCharacter: (character: Character) => void;
@@ -42,6 +44,7 @@ interface CharacterState {
   addItem: (item: string) => void;
   removeItem: (item: string) => void;
   addExperience: (amount: number) => void;
+  setFromSave: (saveData: any) => void;
   reset: () => void;
 }
 
@@ -92,6 +95,8 @@ const tropeStats: Record<CharacterTrope, CharacterStats> = {
 export const useCharacter = create<CharacterState>()(
   subscribeWithSelector((set, get) => ({
     character: null,
+    level: 1,
+    sessionStartTime: Date.now(),
     
     createCharacter: (character) => {
       const stats = tropeStats[character.trope];
@@ -171,9 +176,27 @@ export const useCharacter = create<CharacterState>()(
         } : null
       }));
     },
+
+    setFromSave: (saveData) => {
+      const stats = tropeStats[saveData.trope as CharacterTrope];
+      set({
+        character: {
+          name: saveData.name,
+          trope: saveData.trope,
+          stats,
+          appearance: saveData.appearance,
+          position: saveData.position,
+          health: stats.health, // Reset health to max on load
+          inventory: saveData.inventory || [],
+          experience: saveData.experience || 0
+        },
+        level: saveData.level || 1,
+        sessionStartTime: Date.now()
+      });
+    },
     
     reset: () => {
-      set({ character: null });
+      set({ character: null, level: 1, sessionStartTime: Date.now() });
     }
   }))
 );
