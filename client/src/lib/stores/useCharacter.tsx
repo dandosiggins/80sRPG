@@ -177,6 +177,12 @@ export const useCharacter = create<CharacterState>()(
       set((state) => {
         if (!state.character) return {};
         const newHealth = Math.max(0, state.character.health - damage);
+        
+        // Trigger damage visual effect event
+        window.dispatchEvent(new CustomEvent('player-damage-taken', {
+          detail: { damage, newHealth, maxHealth: state.character.stats.maxHealth }
+        }));
+        
         return {
           character: {
             ...state.character,

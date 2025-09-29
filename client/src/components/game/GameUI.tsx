@@ -29,6 +29,8 @@ export default function GameUI() {
   const [showLoadMenu, setShowLoadMenu] = useState(false);
   const [showLevelUp, setShowLevelUp] = useState(false);
   const [levelUpData, setLevelUpData] = useState<any>(null);
+  const [damageFlash, setDamageFlash] = useState(0);
+  const [combatShake, setCombatShake] = useState(0);
   const distortionTimer = useRef(0);
 
   // Listen for character reactions
@@ -64,6 +66,24 @@ export default function GameUI() {
 
     window.addEventListener('character-level-up', handleLevelUp);
     return () => window.removeEventListener('character-level-up', handleLevelUp);
+  }, []);
+
+  // Listen for damage events
+  useEffect(() => {
+    const handleDamage = (event: any) => {
+      const { damage } = event.detail;
+      
+      // Trigger red damage flash
+      setDamageFlash(Math.min(damage / 30, 1)); // Scale flash by damage (max 30 damage = full flash)
+      setTimeout(() => setDamageFlash(0), 200);
+      
+      // Trigger screen shake based on damage
+      setCombatShake(Math.min(damage / 10, 5)); // More damage = more shake
+      setTimeout(() => setCombatShake(0), 150);
+    };
+
+    window.addEventListener('player-damage-taken', handleDamage);
+    return () => window.removeEventListener('player-damage-taken', handleDamage);
   }, []);
 
   if (!character || !currentChapter) return null;
@@ -104,11 +124,13 @@ export default function GameUI() {
   }, [sanityPercentage]);
   const aliveEnemies = enemies.filter(e => e.isAlive).length;
 
+  const totalShake = screenShake + combatShake;
+  
   return (
     <div 
       className="fixed inset-0 pointer-events-none" 
       style={{
-        transform: `translate(${screenShake}px, ${screenShake}px)`,
+        transform: `translate(${totalShake}px, ${totalShake}px)`,
         filter: sanityPercentage < 15 ? `hue-rotate(${Math.sin(Date.now() * 0.01) * 30}deg) saturate(${0.5 + Math.sin(Date.now() * 0.008) * 0.3})` : 'none'
       }}
     >
@@ -400,6 +422,17 @@ export default function GameUI() {
             {hallucinationText}
           </div>
         </div>
+      )}
+
+      {/* Damage Flash Overlay */}
+      {damageFlash > 0 && (
+        <div 
+          className="absolute inset-0 pointer-events-none transition-opacity duration-200"
+          style={{
+            backgroundColor: `rgba(255, 0, 0, ${damageFlash * 0.3})`,
+            mixBlendMode: 'screen'
+          }}
+        />
       )}
 
       {/* Save/Load Menus */}
