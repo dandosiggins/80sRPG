@@ -13,6 +13,8 @@ export default function Enemy({ enemy }: EnemyProps) {
   const { removeEnemy } = useCombat();
   const enemyRef = useRef<THREE.Group>(null);
   const moveSpeed = useRef(2 + Math.random() * 2); // Random speed per enemy
+  const circleAngle = useRef(Math.random() * Math.PI * 2); // For circling behavior
+  const aggroDistance = useRef(15 + Math.random() * 10); // When to start chasing
 
   // Remove enemy when dead
   useEffect(() => {
@@ -25,32 +27,104 @@ export default function Enemy({ enemy }: EnemyProps) {
     }
   }, [enemy.isAlive, enemy.id, removeEnemy]);
 
-  // AI movement toward player
+  // AI movement with varied behaviors based on type
   useFrame((state, delta) => {
     if (!enemyRef.current || !character || !enemy.isAlive) return;
 
     const enemyPos = enemyRef.current.position;
     const playerPos = new THREE.Vector3(...character.position);
+    const distanceToPlayer = enemyPos.distanceTo(playerPos);
     
     // Calculate direction to player
     const direction = new THREE.Vector3()
       .subVectors(playerPos, enemyPos)
       .normalize();
     
-    // Move toward player
-    const speed = moveSpeed.current * delta;
-    enemyPos.add(direction.multiplyScalar(speed));
+    let speed = moveSpeed.current * delta;
+    let movement = new THREE.Vector3();
+
+    // Different AI behaviors based on enemy type
+    if (enemy.type === "zombie_walker" || enemy.type === "possessed_camper") {
+      // Slow, shambling approach
+      speed *= 0.6;
+      movement.copy(direction).multiplyScalar(speed);
+      
+      // Add stumbling effect
+      if (Math.random() < 0.1) {
+        movement.x += (Math.random() - 0.5) * 2 * delta;
+        movement.z += (Math.random() - 0.5) * 2 * delta;
+      }
+    }
+    else if (enemy.type === "zombie_runner" || enemy.type === "wild_animal") {
+      // Fast, aggressive chase
+      speed *= 1.5;
+      if (distanceToPlayer < aggroDistance.current) {
+        movement.copy(direction).multiplyScalar(speed);
+      } else {
+        // Wander until player is close
+        movement.x = (Math.random() - 0.5) * delta;
+        movement.z = (Math.random() - 0.5) * delta;
+      }
+    }
+    else if (enemy.type === "shadow_creature" || enemy.type === "masked_killer") {
+      // Stalker: circles around player while spiraling inward, then lunges
+      circleAngle.current += delta * 1.5;
+      
+      if (distanceToPlayer > 8) {
+        // Move toward player
+        movement.copy(direction).multiplyScalar(speed);
+      } else if (distanceToPlayer > 3.5) {
+        // Circle around player while spiraling inward
+        const spiralRadius = Math.max(2.5, distanceToPlayer - delta * 2.5); // Spiral inward faster
+        const targetX = playerPos.x + Math.cos(circleAngle.current) * spiralRadius;
+        const targetZ = playerPos.z + Math.sin(circleAngle.current) * spiralRadius;
+        const targetPos = new THREE.Vector3(targetX, 0, targetZ);
+        const circleDir = new THREE.Vector3().subVectors(targetPos, enemyPos).normalize();
+        movement.copy(circleDir).multiplyScalar(speed);
+        
+        // Add slight inward bias to guarantee closing distance
+        movement.add(direction.clone().multiplyScalar(speed * 0.15));
+      } else {
+        // Lunge at player
+        movement.copy(direction).multiplyScalar(speed * 2.5);
+      }
+    }
+    else if (enemy.type === "poltergeist" || enemy.type === "ufo_drone") {
+      // Floating/hovering: move unpredictably, dart toward player
+      if (Math.random() < 0.3) {
+        movement.copy(direction).multiplyScalar(speed * 1.5);
+      } else {
+        movement.x = (Math.random() - 0.5) * speed * 3;
+        movement.z = (Math.random() - 0.5) * speed * 3;
+      }
+      // Add vertical bobbing for floating effect
+      enemyPos.y = 0.5 + Math.sin(state.clock.elapsedTime * 2) * 0.3;
+    }
+    else if (enemy.type === "zombie_hulk") {
+      // Heavy, slow but unstoppable
+      speed *= 0.4;
+      movement.copy(direction).multiplyScalar(speed);
+      // No wandering - straight line to player
+    }
+    else {
+      // Default behavior: chase with slight wandering
+      movement.copy(direction).multiplyScalar(speed);
+      movement.x += (Math.random() - 0.5) * 0.5 * delta;
+      movement.z += (Math.random() - 0.5) * 0.5 * delta;
+    }
     
-    // Look at player
-    enemyRef.current.lookAt(playerPos);
+    // Apply movement
+    enemyPos.add(movement);
     
-    // Add some random wandering
-    const wanderStrength = 0.5;
-    enemyPos.x += (Math.random() - 0.5) * wanderStrength * delta;
-    enemyPos.z += (Math.random() - 0.5) * wanderStrength * delta;
+    // Look at player (except for floating enemies that bob)
+    if (enemy.type !== "poltergeist" && enemy.type !== "ufo_drone") {
+      enemyRef.current.lookAt(playerPos.x, enemyPos.y, playerPos.z);
+    }
     
-    // Keep on ground
-    enemyPos.y = 0;
+    // Keep grounded enemies on ground
+    if (enemy.type !== "poltergeist" && enemy.type !== "ufo_drone") {
+      enemyPos.y = 0;
+    }
   });
 
   // Get enemy appearance based on type
