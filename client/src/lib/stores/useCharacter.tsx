@@ -95,9 +95,18 @@ const tropeStats: Record<CharacterTrope, CharacterStats> = {
   }
 };
 
-// Experience required for each level (exponential growth)
+// Experience required for each individual level (exponential growth)
 export const getExperienceForLevel = (level: number): number => {
   return Math.floor(100 * Math.pow(1.5, level - 1));
+};
+
+// Get cumulative experience needed to reach a level
+export const getCumulativeExperience = (level: number): number => {
+  let total = 0;
+  for (let i = 1; i < level; i++) {
+    total += getExperienceForLevel(i);
+  }
+  return total;
 };
 
 // Stat bonuses per level by trope
@@ -215,17 +224,14 @@ export const useCharacter = create<CharacterState>()(
       set((state) => {
         if (!state.character) return {};
         
-        const newExperience = state.character.experience + amount;
-        const currentLevelExp = getExperienceForLevel(state.level);
-        const nextLevelExp = getExperienceForLevel(state.level + 1);
-        
-        // Check if we should level up
+        let newExperience = state.character.experience + amount;
         let newLevel = state.level;
-        let shouldLevelUp = false;
+        let levelsGained = 0;
         
-        if (newExperience >= nextLevelExp) {
-          newLevel = state.level + 1;
-          shouldLevelUp = true;
+        // Check for multiple level-ups (loop while we have enough XP)
+        while (newLevel < 50 && newExperience >= getCumulativeExperience(newLevel + 1)) {
+          newLevel++;
+          levelsGained++;
         }
         
         const updatedCharacter = {
@@ -234,7 +240,7 @@ export const useCharacter = create<CharacterState>()(
         };
         
         // Trigger level up event if needed
-        if (shouldLevelUp) {
+        if (levelsGained > 0) {
           // Dispatch level up event for UI notification
           window.dispatchEvent(new CustomEvent('character-level-up', {
             detail: { oldLevel: state.level, newLevel, trope: state.character.trope }
@@ -273,9 +279,9 @@ export const useCharacter = create<CharacterState>()(
 
     getExperienceNeeded: () => {
       const state = get();
-      const nextLevelExp = getExperienceForLevel(state.level + 1);
+      const nextLevelCumulativeExp = getCumulativeExperience(state.level + 1);
       const currentExp = state.character?.experience || 0;
-      return Math.max(0, nextLevelExp - currentExp);
+      return Math.max(0, nextLevelCumulativeExp - currentExp);
     },
 
     getStatsForLevel: (level: number, trope: CharacterTrope) => {

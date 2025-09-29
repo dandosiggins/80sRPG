@@ -4,7 +4,7 @@ import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
 import { Badge } from "@/components/ui/badge";
 import { Heart, Brain, Package, Volume2, VolumeX, Pause, RotateCcw, Save, FolderOpen, Star } from "lucide-react";
-import { useCharacter, getExperienceForLevel } from "@/lib/stores/useCharacter";
+import { useCharacter, getCumulativeExperience } from "@/lib/stores/useCharacter";
 import { useSanity } from "@/lib/stores/useSanity";
 import { useChapter } from "@/lib/stores/useChapter";
 import { useGame } from "@/lib/stores/useGame";
@@ -47,14 +47,16 @@ export default function GameUI() {
     const handleLevelUp = (event: any) => {
       const { oldLevel, newLevel, trope } = event.detail;
       
-      // Calculate stat bonuses for display
-      const statBonuses = {
-        maxHealth: 20,
-        strength: 3,
-        intelligence: 2,
-        agility: 2,
-        sanityResistance: 5
+      // Get actual stat bonuses for this trope
+      const tropeBonuses: Record<string, Record<string, number>> = {
+        jock: { strength: 2, maxHealth: 15, agility: 1, sanityResistance: 1 },
+        virgin: { intelligence: 2, sanityResistance: 2, maxHealth: 8, agility: 1 },
+        party_girl: { agility: 2, strength: 1, maxHealth: 10, sanityResistance: 1 },
+        nerd: { intelligence: 3, sanityResistance: 2, maxHealth: 5, agility: 1 },
+        final_girl: { strength: 1, intelligence: 2, agility: 1, sanityResistance: 2, maxHealth: 12 }
       };
+      
+      const statBonuses = tropeBonuses[trope] || {};
       
       setLevelUpData({ newLevel, trope, statBonuses });
       setShowLevelUp(true);
@@ -155,14 +157,14 @@ export default function GameUI() {
                 <Star className="w-5 h-5 text-yellow-500" />
                 <div className="flex-1">
                   <Progress 
-                    value={(character.experience / getExperienceForLevel(level + 1)) * 100} 
+                    value={level >= 50 ? 100 : ((character.experience - getCumulativeExperience(level)) / (getCumulativeExperience(level + 1) - getCumulativeExperience(level))) * 100} 
                     className="h-3"
                     style={{
                       background: '#1a1a1a'
                     }}
                   />
                   <div className="text-xs mt-1 text-center">
-                    Lvl {level} • {getExperienceNeeded()} XP
+                    Lvl {level} {level >= 50 ? '• MAX' : `• ${getExperienceNeeded()} XP`}
                   </div>
                 </div>
               </div>
