@@ -294,19 +294,28 @@ export const useCharacter = create<CharacterState>()(
     },
 
     setFromSave: (saveData) => {
-      const stats = tropeStats[saveData.trope as CharacterTrope];
+      // Clamp level to reasonable range (1-50)
+      const level = Math.max(1, Math.min(50, saveData.level || 1));
+      
+      // Validate trope or use default
+      const validTropes: CharacterTrope[] = ['jock', 'virgin', 'party_girl', 'nerd', 'final_girl'];
+      const trope = validTropes.includes(saveData.trope) ? saveData.trope : 'jock';
+      
+      // Get stats adjusted for the saved level
+      const stats = get().getStatsForLevel(level, trope);
+      
       set({
         character: {
-          name: saveData.name,
-          trope: saveData.trope,
+          name: saveData.name || "Unknown",
+          trope,
           stats,
-          appearance: saveData.appearance,
-          position: saveData.position,
-          health: stats.health, // Reset health to max on load
+          appearance: saveData.appearance || {},
+          position: saveData.position || [0, 0, 0],
+          health: stats.maxHealth, // Restore health to max for loaded level
           inventory: saveData.inventory || [],
-          experience: saveData.experience || 0
+          experience: Math.max(0, saveData.experience || 0)
         },
-        level: saveData.level || 1,
+        level,
         sessionStartTime: Date.now()
       });
     },

@@ -112,18 +112,38 @@ export const useSaveGame = create<SaveGameState>((set, get) => ({
       if (result.success) {
         const saveData = result.data;
         
-        // Parse chapter progress data that includes completedChapters
-        const chapterProgressData = JSON.parse(saveData.chapterProgress);
+        // Safely parse JSON fields with fallbacks
+        let appearance = {};
+        let inventory: string[] = [];
+        let chapterProgressData: any = {};
+        
+        try {
+          appearance = JSON.parse(saveData.characterAppearance);
+        } catch (e) {
+          console.warn('Failed to parse character appearance, using default');
+        }
+        
+        try {
+          inventory = JSON.parse(saveData.inventory);
+        } catch (e) {
+          console.warn('Failed to parse inventory, using empty array');
+        }
+        
+        try {
+          chapterProgressData = JSON.parse(saveData.chapterProgress);
+        } catch (e) {
+          console.warn('Failed to parse chapter progress, using default');
+        }
         
         // Update all game stores with loaded data
         useCharacter.getState().setFromSave({
           name: saveData.characterName,
           trope: saveData.characterTrope,
-          appearance: JSON.parse(saveData.characterAppearance),
+          appearance,
           position: [saveData.positionX, saveData.positionY, saveData.positionZ],
           level: saveData.playerLevel,
           experience: saveData.experience,
-          inventory: JSON.parse(saveData.inventory),
+          inventory,
         });
         
         useChapter.getState().setFromSave({
@@ -132,7 +152,9 @@ export const useSaveGame = create<SaveGameState>((set, get) => ({
           completedChapters: chapterProgressData.completedChapters || []
         });
         
-        useSanity.getState().setSanity(saveData.sanityLevel);
+        // Clamp sanity to valid range (0-100)
+        const sanity = Math.max(0, Math.min(100, saveData.sanityLevel));
+        useSanity.getState().setSanity(sanity);
         
         set({ isLoading: false });
         return true;
