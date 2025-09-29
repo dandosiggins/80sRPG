@@ -157,7 +157,8 @@ export const useSanity = create<SanityState>()(
     },
 
     setSanity: (amount) => {
-      set({ current: Math.max(0, Math.min(100, amount)) });
+      const { max } = get();
+      set({ current: Math.max(0, Math.min(max, amount)) });
     },
     
     reset: () => {
